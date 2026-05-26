@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>おじさんピコピコハンマー</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap');
+  * { box-sizing:border-box; margin:0; padding:0; touch-action:manipulation; }
+  body { font-family:'Zen Maru Gothic',sans-serif; background:#faf7f2; min-height:100vh; display:flex; justify-content:center; overflow:hidden; }
+  #app { width:100%; max-width:480px; min-height:100vh; display:flex; flex-direction:column; align-items:center; position:relative; }
+
+  /* ===== タイトル ===== */
+  #title-screen { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; padding:32px 20px; text-align:center; }
+  .title-main { font-size:clamp(20px,5.5vw,26px); font-weight:900; color:#1a1a1a; line-height:1.4; margin-bottom:6px; }
+  .title-main span { color:#c96b8a; }
+  .title-sub { font-size:11px; color:#aaa; letter-spacing:3px; margin-bottom:32px; }
+  .title-ojisan { cursor:pointer; animation:float 2.5s ease-in-out infinite; margin-bottom:32px; }
+  @keyframes float { 0%,100%{transform:translateY(0) rotate(-2deg)} 50%{transform:translateY(-12px) rotate(2deg)} }
+  .btn-start { background:linear-gradient(135deg,#c96b8a,#e88aa0); color:white; border:none; padding:18px 52px; border-radius:50px; font-size:22px; font-family:'Zen Maru Gothic',sans-serif; font-weight:700; cursor:pointer; box-shadow:0 6px 24px rgba(201,107,138,0.4); letter-spacing:2px; margin-bottom:16px; transition:transform .15s; }
+  .btn-start:active { transform:scale(0.94); }
+
+  /* ===== ゲーム画面 ===== */
+  #game-screen { display:none; flex-direction:column; align-items:center; width:100%; min-height:100vh; }
+
+  .hud { display:flex; justify-content:space-between; align-items:center; padding:16px 28px 12px; width:100%; border-bottom:1px solid rgba(201,168,76,0.2); }
+  .hud-item { text-align:center; }
+  .hud-label { font-size:10px; letter-spacing:3px; color:#c9a84c; }
+  .hud-value { font-size:26px; font-weight:900; color:#1a1a1a; }
+  #timer-val { color:#c96b8a; }
+  #timer-val.urgent { animation:pulse .5s infinite; color:#e83060; }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.18)} }
+
+  /* HPバー */
+  .hp-wrap { width:calc(100% - 48px); margin:14px 0 0; }
+  .hp-label { display:flex; justify-content:space-between; font-size:11px; color:#888; margin-bottom:5px; }
+  .hp-track { height:14px; background:#f0ece4; border-radius:7px; overflow:hidden; box-shadow:inset 0 2px 4px rgba(0,0,0,0.08); }
+  .hp-fill { height:100%; background:linear-gradient(90deg,#f87060,#e83040); border-radius:7px; transition:width .15s ease; }
+
+  /* おじさんステージ */
+  #stage { flex:1; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; padding:10px 0 20px; cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent; }
+
+  #oj-wrap {
+    position:relative;
+    transition:transform .06s;
+  }
+  #oj-wrap.hit { animation:ojHit .15s ease; }
+  #oj-wrap.dead { animation:ojDead .4s ease forwards; }
+  @keyframes ojHit {
+    0%  { transform:rotate(0deg) scale(1); }
+    25% { transform:rotate(-8deg) scale(0.93); }
+    75% { transform:rotate(6deg) scale(0.96); }
+    100%{ transform:rotate(0deg) scale(1); }
+  }
+  @keyframes ojDead {
+    0%  { transform:scale(1) rotate(0deg); opacity:1; }
+    60% { transform:scale(1.15) rotate(-15deg); opacity:0.6; }
+    100%{ transform:scale(0.2) rotate(40deg); opacity:0; }
+  }
+
+  /* ダメージ数字 */
+  .dmg { position:absolute; font-size:28px; font-weight:900; color:#e83040; pointer-events:none; animation:dmgFloat .7s ease forwards; z-index:20; text-shadow:0 2px 8px rgba(0,0,0,0.15); white-space:nowrap; }
+  @keyframes dmgFloat { 0%{transform:translateY(0) scale(1.3);opacity:1} 100%{transform:translateY(-70px) scale(0.8);opacity:0} }
+
+  /* セリフ吹き出し */
+  #speech-bubble {
+    background:white; border:2px solid #eee; border-radius:16px 16px 16px 4px;
+    padding:10px 16px; font-size:13px; color:#444; font-weight:700;
+    box-shadow:0 4px 16px rgba(0,0,0,0.1); margin-bottom:10px;
+    max-width:260px; text-align:center; line-height:1.5;
+    animation:bubblePop .3s cubic-bezier(0.34,1.56,0.64,1);
+    min-height:44px; display:flex; align-items:center; justify-content:center;
+  }
+  @keyframes bubblePop { 0%{transform:scale(0.7);opacity:0} 100%{transform:scale(1);opacity:1} }
+
+  /* コンボ */
+  #combo-badge {
+    position:absolute; top:16px; right:16px;
+    font-size:18px; font-weight:900; color:#c9a84c;
+    text-shadow:0 2px 8px rgba(201,168,76,0.4);
+    opacity:0; transition:opacity .3s;
+  }
+  #combo-badge.show { opacity:1; animation:comboPop .3s ease; }
+  @keyframes comboPop { 0%{transform:scale(0.5)} 60%{transform:scale(1.3)} 100%{transform:scale(1)} }
+
+  /* タップヒント */
+  #tap-hint { font-size:13px; color:#ccc; letter-spacing:2px; margin-top:8px; animation:blink 1.5s infinite; }
+  @keyframes blink { 0%,100%{opacity:0.4} 50%{opacity:1} }
+
+  /* ===== リザルト ===== */
+  #result-screen { display:none; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; padding:40px 24px; text-align:center; }
+  .result-title { font-size:26px; font-weight:900; color:#1a1a1a; margin-bottom:8px; }
+  .result-msg { font-size:13px; color:#c96b8a; line-height:1.8; margin-bottom:26px; }
+  .score-card { background:white; border-radius:24px; padding:26px 36px; margin-bottom:26px; box-shadow:0 8px 40px rgba(0,0,0,0.08); border:1px solid rgba(201,168,76,0.15); width:100%; max-width:300px; }
+  .score-big { font-size:62px; font-weight:900; color:#1a1a1a; line-height:1; }
+  .score-lbl { font-size:11px; letter-spacing:4px; color:#c9a84c; margin-bottom:14px; }
+  .breakdown { display:flex; justify-content:space-around; border-top:1px solid #f0ece4; padding-top:12px; }
+  .bd-val { font-size:20px; font-weight:700; color:#1a1a1a; }
+  .bd-lbl { font-size:10px; color:#bbb; }
+  .bar-wrap { width:100%; max-width:300px; margin-bottom:26px; }
+  .bar-info { display:flex; justify-content:space-between; font-size:12px; color:#888; margin-bottom:6px; }
+  .bar-track { height:12px; background:#f0ece4; border-radius:6px; overflow:hidden; }
+  .bar-fill { height:100%; background:linear-gradient(90deg,#e8a0b4,#c96b8a); border-radius:6px; width:0%; transition:width 1.5s cubic-bezier(0.34,1.56,0.64,1); }
+  .btn-retry { background:linear-gradient(135deg,#c96b8a,#e88aa0); color:white; border:none; padding:16px 40px; border-radius:50px; font-size:18px; font-family:'Zen Maru Gothic',sans-serif; font-weight:700; cursor:pointer; box-shadow:0 6px 24px rgba(201,107,138,0.35); transition:transform .15s; letter-spacing:2px; }
+  .btn-retry:active { transform:scale(0.95); }
+
+  #flash { position:fixed; inset:0; background:#e83040; opacity:0; pointer-events:none; z-index:200; }
+  #flash.on { opacity:0.3; transition:opacity 0s; }
+  #flash { transition:opacity .4s; }
+</style>
+</head>
+<body>
+<div id="flash"></div>
+
+<!-- SVG定義 -->
+<svg width="0" height="0" style="position:absolute;overflow:hidden">
+<defs>
+<!-- 通常顔 -->
+<g id="oj-normal">
+  <ellipse cx="100" cy="100" rx="88" ry="92" fill="#f5c99a" stroke="#c88050" stroke-width="3"/>
+  <ellipse cx="28" cy="108" rx="14" ry="18" fill="#f0c090" stroke="#c88050" stroke-width="2"/>
+  <ellipse cx="172" cy="108" rx="14" ry="18" fill="#f0c090" stroke="#c88050" stroke-width="2"/>
+  <!-- メガネ -->
+  <rect x="28" y="86" width="58" height="30" rx="15" fill="#ccc" stroke="#888" stroke-width="2.5" opacity="0.88"/>
+  <rect x="114" y="86" width="58" height="30" rx="15" fill="#ccc" stroke="#888" stroke-width="2.5" opacity="0.88"/>
+  <line x1="86" y1="101" x2="114" y2="101" stroke="#888" stroke-width="2.5"/>
+  <line x1="28" y1="101" x2="14" y2="104" stroke="#888" stroke-width="2"/>
+  <line x1="172" y1="101" x2="186" y2="104" stroke="#888" stroke-width="2"/>
+  <!-- 白目 -->
+  <ellipse cx="57" cy="101" rx="20" ry="12" fill="white"/>
+  <ellipse cx="143" cy="101" rx="20" ry="12" fill="white"/>
+  <!-- まぶた -->
+  <path d="M37 97 Q57 91 77 97" stroke="#a07050" stroke-width="2" fill="none"/>
+  <path d="M123 97 Q143 91 163 97" stroke="#a07050" stroke-width="2" fill="none"/>
+  <!-- 黒目 -->
+  <ellipse cx="60" cy="103" rx="10" ry="10" fill="#222"/>
+  <ellipse cx="146" cy="103" rx="10" ry="10" fill="#222"/>
+  <circle cx="65" cy="98" r="4" fill="white"/>
+  <circle cx="151" cy="98" r="4" fill="white"/>
+  <!-- 眉毛 -->
+  <path d="M36 80 Q57 73 78 78" stroke="#2a1f10" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M122 78 Q143 73 164 80" stroke="#2a1f10" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <!-- 鼻 -->
+  <ellipse cx="100" cy="122" rx="18" ry="14" fill="#e8a870" stroke="#c08050" stroke-width="2"/>
+  <ellipse cx="92" cy="126" rx="5" ry="4" fill="#b87040"/>
+  <ellipse cx="108" cy="126" rx="5" ry="4" fill="#b87040"/>
+  <!-- 口（少し開き） -->
+  <path d="M62 152 Q100 168 138 152" fill="#c04060" stroke="#8a2030" stroke-width="2"/>
+  <rect x="72" y="151" width="56" height="10" rx="4" fill="white" stroke="#ddd" stroke-width="1"/>
+  <!-- ほうれい線 -->
+  <path d="M72 130 Q56 148 62 164" stroke="#c08050" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.55"/>
+  <path d="M128 130 Q144 148 138 164" stroke="#c08050" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.55"/>
+  <!-- ほっぺ -->
+  <ellipse cx="30" cy="138" rx="20" ry="13" fill="rgba(255,100,100,0.2)"/>
+  <ellipse cx="170" cy="138" rx="20" ry="13" fill="rgba(255,100,100,0.2)"/>
+</g>
+
+<!-- ダメージ顔 -->
+<g id="oj-damage">
+  <ellipse cx="100" cy="100" rx="88" ry="92" fill="#f5c99a" stroke="#c88050" stroke-width="3"/>
+  <ellipse cx="28" cy="108" rx="14" ry="18" fill="#f0c090" stroke="#c88050" stroke-width="2"/>
+  <ellipse cx="172" cy="108" rx="14" ry="18" fill="#f0c090" stroke="#c88050" stroke-width="2"/>
+  <!-- メガネ（ずれ気味） -->
+  <rect x="26" y="90" width="58" height="30" rx="15" fill="#ccc" stroke="#888" stroke-width="2.5" opacity="0.88" transform="rotate(-3,55,105)"/>
+  <rect x="116" y="88" width="58" height="30" rx="15" fill="#ccc" stroke="#888" stroke-width="2.5" opacity="0.88" transform="rotate(4,145,103)"/>
+  <line x1="84" y1="103" x2="116" y2="101" stroke="#888" stroke-width="2.5"/>
+  <!-- 白目（×目） -->
+  <ellipse cx="57" cy="103" rx="20" ry="12" fill="white"/>
+  <ellipse cx="143" cy="103" rx="20" ry="12" fill="white"/>
+  <line x1="48" y1="95" x2="66" y2="111" stroke="#e83040" stroke-width="3" stroke-linecap="round"/>
+  <line x1="66" y1="95" x2="48" y2="111" stroke="#e83040" stroke-width="3" stroke-linecap="round"/>
+  <line x1="134" y1="95" x2="152" y2="111" stroke="#e83040" stroke-width="3" stroke-linecap="round"/>
+  <line x1="152" y1="95" x2="134" y2="111" stroke="#e83040" stroke-width="3" stroke-linecap="round"/>
+  <!-- 眉毛（八の字） -->
+  <path d="M36 82 Q57 76 78 80" stroke="#2a1f10" stroke-width="4" fill="none" stroke-linecap="round" transform="rotate(10,57,79)"/>
+  <path d="M122 80 Q143 76 164 82" stroke="#2a1f10" stroke-width="4" fill="none" stroke-linecap="round" transform="rotate(-10,143,79)"/>
+  <!-- 鼻 -->
+  <ellipse cx="100" cy="122" rx="18" ry="14" fill="#e8a870" stroke="#c08050" stroke-width="2"/>
+  <ellipse cx="92" cy="126" rx="5" ry="4" fill="#b87040"/>
+  <ellipse cx="108" cy="126" rx="5" ry="4" fill="#b87040"/>
+  <!-- 口（への字） -->
+  <path d="M68 162 Q100 150 132 162" stroke="#8a2030" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- ほうれい線 -->
+  <path d="M72 130 Q56 148 62 164" stroke="#c08050" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.55"/>
+  <path d="M128 130 Q144 148 138 164" stroke="#c08050" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.55"/>
+  <!-- ほっぺ（青ざめ） -->
+  <ellipse cx="30" cy="138" rx="20" ry="13" fill="rgba(100,100,255,0.12)"/>
+  <ellipse cx="170" cy="138" rx="20" ry="13" fill="rgba(100,100,255,0.12)"/>
+  <!-- 汗 -->
+  <ellipse cx="18" cy="80" rx="5" ry="8" fill="rgba(100,160,255,0.6)" transform="rotate(20,18,80)"/>
+  <ellipse cx="182" cy="75" rx="4" ry="7" fill="rgba(100,160,255,0.6)" transform="rotate(-15,182,75)"/>
+</g>
+</defs>
+</svg>
+
+<div id="app">
+  <!-- タイトル -->
+  <div id="title-screen">
+    <h1 class="title-main">おじさんアドバイス罪<br><span>撲滅ピコピコハンマー</span></h1>
+    <div class="title-sub">OJISAN ELIMINATION SQUAD</div>
+    <div class="title-ojisan" onclick="this.style.transform='scale(0.85)';setTimeout(()=>this.style.transform='',150)">
+      <svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <use href="#oj-normal"/>
+      </svg>
+    </div>
+    <button class="btn-start" onclick="startGame()">🔨 シバく！</button>
+    <div style="font-size:11px;color:#bbb;line-height:1.9;margin-top:10px">
+      おじさんをひたすら叩いて撃退！<br>
+      60秒で何人シバけるか挑戦！<br>
+      ※このゲームはフィクションです
+    </div>
+  </div>
+
+  <!-- ゲーム -->
+  <div id="game-screen">
+    <div class="hud">
+      <div class="hud-item"><div class="hud-label">SCORE</div><div class="hud-value" id="score-val">0</div></div>
+      <div class="hud-item"><div class="hud-label">TIME</div><div class="hud-value" id="timer-val">60</div></div>
+      <div class="hud-item"><div class="hud-label">撃退数</div><div class="hud-value" id="count-val">0</div></div>
+    </div>
+
+    <div class="hp-wrap">
+      <div class="hp-label"><span>😤 おじさんHP</span><span id="hp-text">100/100</span></div>
+      <div class="hp-track"><div class="hp-fill" id="hp-fill" style="width:100%"></div></div>
+    </div>
+
+    <div id="stage" onclick="tapOjisan(event)" ontouchstart="handleTouch(event)">
+      <div id="speech-bubble">やあ、ちょっとアドバイスしていいかな？</div>
+      <div id="oj-wrap">
+        <svg id="oj-svg" width="240" height="240" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+          <use id="oj-use" href="#oj-normal"/>
+        </svg>
+      </div>
+      <div id="tap-hint">— TAP！ —</div>
+      <div id="combo-badge"></div>
+    </div>
+  </div>
+
+  <!-- リザルト -->
+  <div id="result-screen">
+    <h2 class="result-title" id="result-title">完璧！</h2>
+    <div class="result-msg" id="result-msg"></div>
+    <div class="score-card">
+      <div class="score-big" id="final-score">0</div>
+      <div class="score-lbl">TOTAL SCORE</div>
+      <div class="breakdown">
+        <div><div class="bd-val" id="final-count">0</div><div class="bd-lbl">撃退数</div></div>
+        <div><div class="bd-val" id="final-combo">0</div><div class="bd-lbl">最大コンボ</div></div>
+      </div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-info"><span>自己肯定感</span><span id="esteem-pct">0%</span></div>
+      <div class="bar-track"><div class="bar-fill" id="esteem-bar"></div></div>
+    </div>
+    <button class="btn-retry" onclick="startGame()">🔨 もう一回！</button>
+  </div>
+</div>
+
+<script>
+const SPEECHES_NORMAL = [
+  '一人で生きていくなんて無理だよ？',
+  '女が一人でそんなことして、何が楽しいの？',
+  '早くいい人見つけて、落ち着きなよ',
+  'まぁ、君のためを思って言ってるんだけどさ',
+  '結婚は早いほうがいい',
+  'ま、これも日本の将来を思って言ってるんだけどね',
+  '子供を育てて、初めて一人前だからね',
+  '女性の幸せは、やっぱり子育てだよ',
+];
+const SPEECHES_DAMAGE = [
+  'いたっ！？',
+  'な、なんで！',
+  'うぐっ…',
+  'やめっ…',
+  'ちょ、ちょっと！',
+  'いや待って！',
+  'あいたたた！',
+];
+const SPEECHES_DEAD = [
+  'うわあああ！',
+  'ま、まいった！',
+  'し、しまった…！',
+  'ぐわーっ！',
+];
+
+let score=0, count=0, combo=0, maxCombo=0, timeLeft=60;
+let hp=100, maxHp=100;
+let gameRunning=false, timerInterval=null, comboTimer=null, isDead=false;
+let speechTimer=null;
+
+function startGame(){
+  score=0; count=0; combo=0; maxCombo=0; timeLeft=60;
+  document.getElementById('title-screen').style.display='none';
+  document.getElementById('result-screen').style.display='none';
+  document.getElementById('game-screen').style.display='flex';
+  document.getElementById('timer-val').classList.remove('urgent');
+  gameRunning=true; isDead=false;
+  newOjisan();
+  clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{
+    timeLeft--;
+    document.getElementById('timer-val').textContent=timeLeft;
+    if(timeLeft<=10) document.getElementById('timer-val').classList.add('urgent');
+    if(timeLeft<=0) endGame();
+  },1000);
+  updateHUD();
+}
+
+function newOjisan(){
+  isDead=false;
+  maxHp = 80 + count*15; // だんだん強くなる
+  hp = maxHp;
+  updateHpBar();
+  document.getElementById('oj-use').setAttribute('href','#oj-normal');
+  document.getElementById('oj-wrap').className='';
+  setSpeech(SPEECHES_NORMAL[Math.floor(Math.random()*SPEECHES_NORMAL.length)]);
+}
+
+function handleTouch(e){
+  e.preventDefault();
+  for(let t of e.changedTouches) tapOjisan(t);
+}
+
+function tapOjisan(e){
+  if(!gameRunning||isDead) return;
+
+  // ダメージ計算（コンボで増加）
+  const dmg = 8 + combo*2;
+  hp = Math.max(0, hp-dmg);
+  combo++;
+  if(combo>maxCombo) maxCombo=combo;
+  score += dmg * (combo>=5?3:combo>=3?2:1);
+  updateHUD();
+  updateHpBar();
+
+  // ヒットアニメ
+  const wrap=document.getElementById('oj-wrap');
+  wrap.classList.remove('hit');
+  void wrap.offsetWidth;
+  wrap.classList.add('hit');
+
+  // ダメージ顔
+  document.getElementById('oj-use').setAttribute('href','#oj-damage');
+  clearTimeout(speechTimer);
+  setSpeech(SPEECHES_DAMAGE[Math.floor(Math.random()*SPEECHES_DAMAGE.length)]);
+  speechTimer=setTimeout(()=>{
+    if(!isDead) {
+      document.getElementById('oj-use').setAttribute('href','#oj-normal');
+      setSpeech(SPEECHES_NORMAL[Math.floor(Math.random()*SPEECHES_NORMAL.length)]);
+    }
+  },400);
+
+  // ダメージ数字
+  showDmg(dmg, e);
+
+  // コンボ表示
+  showCombo();
+
+  // コンボリセットタイマー
+  clearTimeout(comboTimer);
+  comboTimer=setTimeout(()=>{ combo=0; updateHUD(); },1200);
+
+  // 撃退
+  if(hp<=0) killOjisan();
+}
+
+function killOjisan(){
+  isDead=true;
+  count++;
+  document.getElementById('count-val').textContent=count;
+  document.getElementById('oj-use').setAttribute('href','#oj-damage');
+  setSpeech(SPEECHES_DEAD[Math.floor(Math.random()*SPEECHES_DEAD.length)]);
+  const wrap=document.getElementById('oj-wrap');
+  wrap.classList.remove('hit');
+  wrap.classList.add('dead');
+  // フラッシュ
+  const fl=document.getElementById('flash');
+  fl.classList.add('on');
+  setTimeout(()=>fl.classList.remove('on'),200);
+  // 次のおじさん
+  setTimeout(()=>{
+    if(gameRunning) newOjisan();
+  },700);
+}
+
+function showDmg(dmg, e){
+  const stage=document.getElementById('stage');
+  const r=stage.getBoundingClientRect();
+  const x=(e.clientX||e.pageX||r.left+r.width/2)-r.left;
+  const y=(e.clientY||e.pageY||r.top+80)-r.top;
+  const el=document.createElement('div');
+  el.className='dmg';
+  el.textContent=combo>=3?`-${dmg} 🔥`:`-${dmg}`;
+  el.style.left=(x-30)+'px';
+  el.style.top=(y-20)+'px';
+  stage.appendChild(el);
+  setTimeout(()=>el.remove(),700);
+}
+
+function showCombo(){
+  const cb=document.getElementById('combo-badge');
+  if(combo<2){cb.classList.remove('show');return;}
+  const t=['','','2コンボ！','3コンボ！！','4コンボ！！！','5コンボ🔥','GOD MODE🔥','PERFECT💫','LEGEND✨'];
+  cb.textContent=t[Math.min(combo,t.length-1)]||(combo+'コンボ🔥');
+  cb.classList.remove('show');
+  requestAnimationFrame(()=>cb.classList.add('show'));
+}
+
+function setSpeech(txt){
+  const b=document.getElementById('speech-bubble');
+  b.textContent=txt;
+  b.style.animation='none';
+  requestAnimationFrame(()=>b.style.animation='');
+}
+
+function updateHpBar(){
+  const pct=Math.max(0,(hp/maxHp)*100);
+  document.getElementById('hp-fill').style.width=pct+'%';
+  document.getElementById('hp-text').textContent=`${Math.max(0,hp)}/${maxHp}`;
+  // HPが少なくなると黄→赤
+  const fill=document.getElementById('hp-fill');
+  if(pct<30) fill.style.background='linear-gradient(90deg,#f87060,#e83040)';
+  else if(pct<60) fill.style.background='linear-gradient(90deg,#f8a030,#f06020)';
+  else fill.style.background='linear-gradient(90deg,#f87060,#e83040)';
+}
+
+function updateHUD(){
+  document.getElementById('score-val').textContent=score.toLocaleString();
+  document.getElementById('count-val').textContent=count;
+}
+
+function endGame(){
+  gameRunning=false;
+  clearInterval(timerInterval);
+  clearTimeout(comboTimer);
+  clearTimeout(speechTimer);
+  setTimeout(()=>{
+    document.getElementById('game-screen').style.display='none';
+    showResult();
+  },400);
+}
+
+function showResult(){
+  document.getElementById('result-screen').style.display='flex';
+  document.getElementById('final-score').textContent=score.toLocaleString();
+  document.getElementById('final-count').textContent=count;
+  document.getElementById('final-combo').textContent=maxCombo;
+  let title,msg;
+  if(count>=10){title='完全無双👑';msg='おじさん界の天敵認定。\n自己肯定感が宇宙まで達しました。';}
+  else if(count>=6){title='最強の女子⚡';msg='キレッキレの叩き心！\n自己肯定感MAX状態です。';}
+  else if(count>=3){title='なかなかやるじゃない😏';msg='いい感じ。もっとシバけるはず！';}
+  else{title='修行が足りません🔨';msg='おじさんに余裕を持たれてます。\nもっとキレよ！';}
+  document.getElementById('result-title').textContent=title;
+  document.getElementById('result-msg').textContent=msg;
+  const pct=Math.min(100,Math.floor(score/20));
+  document.getElementById('esteem-pct').textContent=pct+'%';
+  setTimeout(()=>{ document.getElementById('esteem-bar').style.width=pct+'%'; },300);
+  document.getElementById('timer-val').classList.remove('urgent');
+}
+</script>
+</body>
+</html>
